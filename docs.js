@@ -47,6 +47,28 @@ const groups = [
       { m: 'POST', p: '/api/bank/credit', body: '{ "account", "amount" (kobo), "reference" }', note: 'Credit the payee. Unknown payees are auto-created.' },
       { m: 'POST', p: '/api/bank/reversal', body: '{ "reference" }', note: 'Undo every posting for a reference (called automatically when a credit fails after a debit).' },
     ],
+    exampleTitle: 'What YOUR endpoints look like in practice',
+    exampleNote:
+      'This is the contract your bank implements at its own base URL — the demo’s /api/bank/* above is a ' +
+      'runnable reference implementation of exactly this. A customer provisioned as bank_reference_id ' +
+      '"ACCT-100237" pays ₦1,500 (150000 kobo):',
+    example: `# 1) PayTaq debits the payer on YOUR ledger
+POST https://sandbox.yourbank.com/paytaq/debit
+{ "account": "ACCT-100237", "amount": 150000, "reference": "bd9b0aff-853f-41bd-8198-f23979014e26" }
+-> 200 { "success": true, "bank_reference": "YB-LEDGER-000123" }
+# can't cover it? reply non-2xx and the payment fails cleanly:
+-> 422 { "success": false, "message": "Insufficient funds" }
+
+# 2) PayTaq credits the payee (same reference — one transaction, two postings)
+POST https://sandbox.yourbank.com/paytaq/credit
+{ "account": "ACCT-778001", "amount": 150000, "reference": "bd9b0aff-853f-41bd-8198-f23979014e26" }
+-> 200 { "success": true, "bank_reference": "YB-LEDGER-000124" }
+
+# 3) Only if the credit failed AFTER a successful debit — PayTaq auto-reverses:
+POST https://sandbox.yourbank.com/paytaq/reversal
+{ "reference": "bd9b0aff-853f-41bd-8198-f23979014e26" }
+-> 200 { "success": true, "bank_reference": "YB-REV-000125" }
+# undo every posting for that reference; unknown/already-reversed = success no-op`,
   },
 ];
 
@@ -66,6 +88,10 @@ const renderGroup = (baseUrl, g) => `
     <h2>${esc(g.title)}</h2>
     <p class="blurb">${esc(g.blurb)}</p>
     ${g.endpoints.map((e) => renderEndpoint(baseUrl, e)).join('')}
+    ${g.example ? `
+    <h3>${esc(g.exampleTitle ?? 'Example')}</h3>
+    ${g.exampleNote ? `<p class="blurb">${esc(g.exampleNote)}</p>` : ''}
+    <pre><code>${esc(g.example)}</code></pre>` : ''}
   </section>`;
 
 export function renderDocsPage(baseUrl) {

@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { config } from './config.js';
@@ -371,10 +372,23 @@ app.use((err, _req, res, _next) => {
 const baseUrlOf = (req) => `${req.protocol}://${req.get('host')}`;
 app.get('/', (req, res) => res.type('html').send(renderDocsPage(baseUrlOf(req))));
 app.get('/postman', (req, res) => res.type('html').send(renderPostmanPage(baseUrlOf(req))));
-app.get('/postman/demo.json', (_req, res) =>
-  res.download(join(__dirname, 'paytaq-demo-host.postman_collection.json')));
-app.get('/postman/direct.json', (_req, res) =>
-  res.download(join(__dirname, 'paytaq-direct.postman_collection.json')));
+// Postman collections are patched at serve time so their baseUrl variables point at THIS
+// deployment (and the configured PayTaq) instead of the localhost defaults in the repo files.
+const serveCollection = (res, file, vars) => {
+  const col = JSON.parse(readFileSync(join(__dirname, file), 'utf8'));
+  for (const v of col.variable ?? []) if (vars[v.key] !== undefined) v.value = vars[v.key];
+  res.set('Content-Disposition', `attachment; filename="${file}"`);
+  res.type('application/json').send(JSON.stringify(col, null, 2));
+};
+app.get('/postman/demo.json', (req, res) =>
+  serveCollection(res, 'paytaq-demo-host.postman_collection.json', {
+    baseUrl: baseUrlOf(req),
+  }));
+app.get('/postman/direct.json', (req, res) =>
+  serveCollection(res, 'paytaq-direct.postman_collection.json', {
+    baseUrl: config.paytaqBaseUrl,
+    yourBankBaseUrl: `${baseUrlOf(req)}/api/bank`,
+  }));
 
 // Machine-readable status + health check (was the old JSON root).
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
