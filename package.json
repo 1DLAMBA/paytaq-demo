@@ -1,0 +1,18 @@
+{
+  "name": "paytaq-demo-host-app",
+  "version": "1.0.0",
+  "description": "Light demo host backend for PayTaq. Plays BOTH host roles: the merchant/terminal (acquirer) backend behind a POS app, and the bank/institution (issuer) backend that owns balances and answers PayTaq's debit/credit/reversal calls. API-only.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^2.2.0"
+  }
+}

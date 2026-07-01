@@ -1,0 +1,30 @@
+# Render Blueprint for the PayTaq Demo Host App (Docker).
+# Deploy: push this folder to a Git repo, then in Render → New → Blueprint, select the repo.
+# If this lives in a MONOREPO (repo root above demo-host-app), add `rootDir: demo-host-app`
+# to the service below so Render builds from this directory.
+services:
+  - type: web
+    name: paytaq-demo-host
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    # rootDir: demo-host-app   # uncomment if deploying from a monorepo
+    envVars:
+      - key: PAYTAQ_BASE_URL      # your hosted PayTaq API, e.g. https://your-paytaq.onrender.com/api
+        sync: false
+      - key: PAYTAQ_DOCS_URL      # your hosted PayTaq root, e.g. https://your-paytaq.onrender.com
+        sync: false
+      - key: INSTITUTION_CODE
+        value: "00"
+      - key: INSTITUTION_SECRET   # sandbox: viitpay-dev-secret · prod: your issued secret
+        sync: false
+      - key: MERCHANT_NAME
+        value: "Sterling Mart Ltd."
+      - key: TERMINAL_ID
+        value: "A12"
+      - key: CASHIER
+        value: "Tola Adeyemi"
+      # PORT is provided by Render automatically — do not set it.
+      # SANDBOX_OPENING_NAIRA: opening float for auto-opened ledger accounts (default 100000).

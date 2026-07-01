@@ -1,0 +1,386 @@
+{
+  "info": {
+    "name": "PayTaq Demo Host App",
+    "description": "Demo host backend for PayTaq — plays all three integration roles against Viitpay (institution 00).\n\n- **App (payer client)** (`/api/app/*`): a real mobile-app-style flow. Stepwise onboarding (provision → PIN → enrol **face** or security question) then in-app payments where the payer IS the authenticated user. Face is uploaded at enrollment and again (live) at payment.\n- **POS / Admin** (`/api/pos/*`): the terminal + admin you drive. Terminal charges collect a live selfie for face accounts.\n- **Bank Ledger** (`/api/bank/*`): what PayTaq calls back. Can be hit directly to test the ledger standalone.\n\nSet the `baseUrl` collection variable (default http://localhost:4000). Needs PayTaq on :8000, faceMatch on :8001, and institution 00 seeded.\n\n**Integrating this for your own bank?** This collection talks to the *demo* and hides all auth (the demo injects the institution secret + customer Bearer token for you). To see the REAL headers your backend must send, import the sibling **`paytaq-direct.postman_collection.json`** (PayTaq Direct — Bank Integrator) and read `paytaq-backend/BANK_INTEGRATION.md`. Auth in one line: provisioning + privileged calls use `X-Institution-Code`/`X-Institution-Secret`; setup + in-app payments use `Authorization: Bearer <paytaq_token>`; terminal/POS is public.\n\n**Face requests use form-data**: pick your own selfie image for the `selfie` file field. Upload the SAME face at enrollment and payment to match; a DIFFERENT face is declined (SECURITY_CHECK_FAILED). Demo state persists to .state.json, so restarts keep accounts.\n\nSuggested full-face round-trip (App folder):\n1. Provision Merchant  2. Onboard: Provision Payer  3. Onboard: Set PIN  4. Onboard: Enrol Face (upload selfie)  5. Onboard: Status  6. Pay — Face (upload same selfie)  7. (POS folder) Get Accounts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "appPayerPaytaqId", "value": "", "type": "string" },
+    { "key": "merchantPaytaqId", "value": "", "type": "string" },
+    { "key": "payerPaytaqId", "value": "", "type": "string" },
+    { "key": "pin", "value": "1234", "type": "string" },
+    { "key": "securityAnswer", "value": "blue", "type": "string" },
+    { "key": "securityQuestionId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "App (payer client)",
+      "description": "Real app-style flow. Onboard step-by-step, then pay in-app. Face steps use form-data — choose your own selfie image. Upload the same face at enrol + pay to match.",
+      "item": [
+        {
+          "name": "Provision Merchant",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('merchant provisioned', () => pm.expect(b.paytaq_id).to.be.a('string'));",
+                "if (b.paytaq_id) pm.collectionVariables.set('merchantPaytaqId', b.paytaq_id);"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Sterling Mart\",\n  \"phone\": \"08010000001\",\n  \"role\": \"merchant\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/provision", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "provision"] },
+            "description": "Register the merchant (receiver) on the network. Saves {{merchantPaytaqId}}."
+          }
+        },
+        {
+          "name": "Onboard 1 — Provision Payer",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('payer provisioned', () => pm.expect(b.paytaq_id).to.be.a('string'));",
+                "if (b.paytaq_id) { pm.collectionVariables.set('appPayerPaytaqId', b.paytaq_id); console.log('appPayerPaytaqId =', b.paytaq_id); }"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Femi Okoro\",\n  \"phone\": \"08020000010\",\n  \"role\": \"payer\",\n  \"openingNaira\": 6000\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/provision", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "provision"] },
+            "description": "Step 1 — register the payer. Saves {{appPayerPaytaqId}}. Next: Set PIN."
+          }
+        },
+        {
+          "name": "Onboard 2 — Set PIN",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"paytaqId\": \"{{appPayerPaytaqId}}\",\n  \"pin\": \"{{pin}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/pin", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "pin"] },
+            "description": "Step 2 — set the 4-digit PIN."
+          }
+        },
+        {
+          "name": "Onboard 3a — Enrol Face (upload selfie)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "paytaqId", "value": "{{appPayerPaytaqId}}", "type": "text" },
+              { "key": "selfie", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/face", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "face"] },
+            "description": "Step 3a — enrol the reference face. Choose a real face photo for the `selfie` file field. Sets security_method=face. Remember which photo you used — pay with the SAME face to match."
+          }
+        },
+        {
+          "name": "Onboard 3b — Security Question (alternative to face)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"paytaqId\": \"{{appPayerPaytaqId}}\",\n  \"securityQuestionId\": {{securityQuestionId}},\n  \"securityAnswer\": \"{{securityAnswer}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/security-question", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "security-question"] },
+            "description": "Alternative factor to face. Send a blank/unknown securityQuestionId to get the list back under available_questions, then set the {{securityQuestionId}} variable. NOTE: enrolling a question after a face (or vice-versa) switches the active method — pick one."
+          }
+        },
+        {
+          "name": "Onboard — Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/status?paytaqId={{appPayerPaytaqId}}", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "status"], "query": [{ "key": "paytaqId", "value": "{{appPayerPaytaqId}}" }] },
+            "description": "Onboarding progress: security_method, has_pin, has_face."
+          }
+        },
+        {
+          "name": "Onboard — Questions (discover ids)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/app/onboard/questions?paytaqId={{appPayerPaytaqId}}", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "questions"], "query": [{ "key": "paytaqId", "value": "{{appPayerPaytaqId}}" }] },
+            "description": "PayTaq's live security-question list (id + question_text)."
+          }
+        },
+        {
+          "name": "Lookup Payee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"payerPaytaqId\": \"{{appPayerPaytaqId}}\",\n  \"paytaqId\": \"{{merchantPaytaqId}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/lookup", "host": ["{{baseUrl}}"], "path": ["api", "app", "lookup"] },
+            "description": "Look up the payee as the payer — returns masked name only."
+          }
+        },
+        {
+          "name": "Pay — Face (upload live selfie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('payment successful', () => pm.expect(b.status).to.eql('successful'));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "payerPaytaqId", "value": "{{appPayerPaytaqId}}", "type": "text" },
+              { "key": "receiverPaytaqId", "value": "{{merchantPaytaqId}}", "type": "text" },
+              { "key": "amountNaira", "value": "1500", "type": "text" },
+              { "key": "reason", "value": "transfer", "type": "text" },
+              { "key": "pin", "value": "{{pin}}", "type": "text" },
+              { "key": "selfie", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/app/pay", "host": ["{{baseUrl}}"], "path": ["api", "app", "pay"] },
+            "description": "In-app payment for a FACE account. Upload the SAME face used at enrollment to match. A DIFFERENT face → 422 SECURITY_CHECK_FAILED, no debit."
+          }
+        },
+        {
+          "name": "Pay — Security Question",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"payerPaytaqId\": \"{{appPayerPaytaqId}}\",\n  \"receiverPaytaqId\": \"{{merchantPaytaqId}}\",\n  \"amountNaira\": 900,\n  \"reason\": \"transfer\",\n  \"pin\": \"{{pin}}\",\n  \"securityAnswer\": \"{{securityAnswer}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/app/pay", "host": ["{{baseUrl}}"], "path": ["api", "app", "pay"] },
+            "description": "In-app payment for a QUESTION account. securityAnswer must match what was enrolled."
+          }
+        }
+      ]
+    },
+    {
+      "name": "POS / Admin (you drive)",
+      "item": [
+        {
+          "name": "Get Terminal Identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/pos/terminal", "host": ["{{baseUrl}}"], "path": ["api", "pos", "terminal"] },
+            "description": "Merchant/terminal/cashier identity — the POS home data."
+          }
+        },
+        {
+          "name": "Provision Merchant",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('merchant provisioned', () => pm.expect(b.paytaq_id).to.be.a('string'));",
+                "if (b.paytaq_id) pm.collectionVariables.set('merchantPaytaqId', b.paytaq_id);"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Sterling Mart\",\n  \"phone\": \"08010000001\",\n  \"role\": \"merchant\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/pos/customers", "host": ["{{baseUrl}}"], "path": ["api", "pos", "customers"] },
+            "description": "Provision the merchant (receiver). Provisioning only — a merchant just receives."
+          }
+        },
+        {
+          "name": "Provision Payer — Question (one-call)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('payer provisioned + set up', () => pm.expect(b.paytaq_id).to.be.a('string'));",
+                "if (b.paytaq_id) { pm.collectionVariables.set('payerPaytaqId', b.paytaq_id); console.log('payerPaytaqId =', b.paytaq_id); }"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Adaeze Nwosu\",\n  \"phone\": \"08020000002\",\n  \"role\": \"payer\",\n  \"openingNaira\": 5000,\n  \"securityMethod\": \"question\",\n  \"pin\": \"{{pin}}\",\n  \"securityQuestionId\": {{securityQuestionId}},\n  \"securityAnswer\": \"{{securityAnswer}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/pos/customers", "host": ["{{baseUrl}}"], "path": ["api", "pos", "customers"] },
+            "description": "Convenience wrapper: provision + PIN + security question in ONE call. Send a blank/unknown securityQuestionId to get available_questions back, then set {{securityQuestionId}}. Saves {{payerPaytaqId}}. For the realistic step-by-step flow use the App folder instead."
+          }
+        },
+        {
+          "name": "Provision Payer — Face (one-call, upload selfie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('face payer provisioned', () => pm.expect(b.security_method).to.eql('face'));",
+                "if (b.paytaq_id) pm.collectionVariables.set('payerPaytaqId', b.paytaq_id);"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "name", "value": "Femi Okoro", "type": "text" },
+              { "key": "phone", "value": "08020000011", "type": "text" },
+              { "key": "role", "value": "payer", "type": "text" },
+              { "key": "openingNaira", "value": "6000", "type": "text" },
+              { "key": "securityMethod", "value": "face", "type": "text" },
+              { "key": "pin", "value": "{{pin}}", "type": "text" },
+              { "key": "selfie", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/pos/customers", "host": ["{{baseUrl}}"], "path": ["api", "pos", "customers"] },
+            "description": "Convenience wrapper: provision + PIN + face enrollment in ONE call. Choose a real face photo for the `selfie` field."
+          }
+        },
+        {
+          "name": "Charge — Question (full terminal flow)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('charge successful', () => pm.expect(b.status).to.eql('successful'));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"payerPaytaqId\": \"{{payerPaytaqId}}\",\n  \"amountNaira\": 1500,\n  \"reason\": \"goods\",\n  \"pin\": \"{{pin}}\",\n  \"securityAnswer\": \"{{securityAnswer}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/pos/charge", "host": ["{{baseUrl}}"], "path": ["api", "pos", "charge"] },
+            "description": "POS charge for a QUESTION account: session → lookup → pay. PayTaq then debits/credits back on /api/bank."
+          }
+        },
+        {
+          "name": "Charge — Face (collect live selfie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const b = pm.response.json();",
+                "pm.test('charge successful', () => pm.expect(b.status).to.eql('successful'));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "payerPaytaqId", "value": "{{payerPaytaqId}}", "type": "text" },
+              { "key": "amountNaira", "value": "800", "type": "text" },
+              { "key": "reason", "value": "goods", "type": "text" },
+              { "key": "pin", "value": "{{pin}}", "type": "text" },
+              { "key": "selfie", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/pos/charge", "host": ["{{baseUrl}}"], "path": ["api", "pos", "charge"] },
+            "description": "POS charge for a FACE account — the terminal collects the live selfie here. Upload the SAME face used at enrollment to match."
+          }
+        },
+        {
+          "name": "Get Transactions (receipts)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/pos/transactions", "host": ["{{baseUrl}}"], "path": ["api", "pos", "transactions"] }
+          }
+        },
+        {
+          "name": "Get Accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/pos/accounts", "host": ["{{baseUrl}}"], "path": ["api", "pos", "accounts"] }
+          }
+        },
+        {
+          "name": "Get State (everything)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/pos/state", "host": ["{{baseUrl}}"], "path": ["api", "pos", "state"] },
+            "description": "Config, fail flags, accounts + balances, full ledger, receipts."
+          }
+        },
+        {
+          "name": "Toggle Failure: credit ON",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"credit\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/pos/config/fail", "host": ["{{baseUrl}}"], "path": ["api", "pos", "config", "fail"] },
+            "description": "Simulate a credit failure. Charge again to watch PayTaq reverse (payer ends unchanged)."
+          }
+        },
+        {
+          "name": "Toggle Failure: all OFF",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"debit\": false,\n  \"credit\": false,\n  \"reversal\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/api/pos/config/fail", "host": ["{{baseUrl}}"], "path": ["api", "pos", "config", "fail"] }
+          }
+        },
+        {
+          "name": "Reset State",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/pos/reset", "host": ["{{baseUrl}}"], "path": ["api", "pos", "reset"] },
+            "description": "Wipe all state (accounts, ledger, receipts) — clears .state.json too."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bank Ledger (PayTaq calls these)",
+      "description": "PayTaq's HttpBankAdapter calls these. You can also hit them directly to test the ledger standalone with NO PayTaq running. Amounts are in KOBO (₦1 = 100).",
+      "item": [
+        {
+          "name": "Credit (₦1,500)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"account\": \"ACC1\",\n  \"amount\": 150000,\n  \"reference\": \"r1\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/bank/credit", "host": ["{{baseUrl}}"], "path": ["api", "bank", "credit"] },
+            "description": "amount is in kobo (150000 = ₦1,500). Unknown accounts are auto-created."
+          }
+        },
+        {
+          "name": "Debit (₦500)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"account\": \"ACC1\",\n  \"amount\": 50000,\n  \"reference\": \"r2\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/bank/debit", "host": ["{{baseUrl}}"], "path": ["api", "bank", "debit"] },
+            "description": "422 if the account is unknown or has insufficient funds."
+          }
+        },
+        {
+          "name": "Credit replay (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"account\": \"ACC1\",\n  \"amount\": 150000,\n  \"reference\": \"r1\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/bank/credit", "host": ["{{baseUrl}}"], "path": ["api", "bank", "credit"] },
+            "description": "Same reference as the first credit → returns the same bank_reference, no double-credit."
+          }
+        },
+        {
+          "name": "Reversal (of r2)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"reference\": \"r2\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/bank/reversal", "host": ["{{baseUrl}}"], "path": ["api", "bank", "reversal"] },
+            "description": "Undoes every posting tied to the reference (debit→credit back, credit→debit back)."
+          }
+        }
+      ]
+    }
+  ]
+}

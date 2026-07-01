@@ -1,0 +1,3 @@
+node_modules/
+# Local demo state — holds Sanctum tokens and balances; never commit.
+.state.json
