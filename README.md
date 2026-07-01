@@ -92,7 +92,8 @@ cd faceMatch && uvicorn main:app --reload --port 8001
 ```
 
 Make sure this app and PayTaq agree on the institution: defaults are code `00` /
-`viitpay-dev-secret`. Override with `INSTITUTION_CODE` / `INSTITUTION_SECRET` env vars if needed.
+`viitpay-dev-secret` (a fresh PayTaq install; if the target PayTaq sets `PAYTAQ_VIITPAY_SECRET`,
+use that value). Override with `INSTITUTION_CODE` / `INSTITUTION_SECRET` env vars if needed.
 
 ---
 
@@ -223,7 +224,7 @@ curl -s -X POST localhost:4000/api/pos/charge \
 | `PAYTAQ_BASE_URL` | `http://localhost:8000/api` |
 | `PAYTAQ_DOCS_URL` | derived from `PAYTAQ_BASE_URL` (host minus `/api`) — PayTaq's `/docs` + `/integration` |
 | `INSTITUTION_CODE` | `00` |
-| `INSTITUTION_SECRET` | `viitpay-dev-secret` |
+| `INSTITUTION_SECRET` | `viitpay-dev-secret` (must match the target PayTaq's `PAYTAQ_VIITPAY_SECRET`) |
 | `MERCHANT_NAME` | `Sterling Mart Ltd.` |
 | `TERMINAL_ID` | `A12` |
 | `CASHIER` | `Tola Adeyemi` |

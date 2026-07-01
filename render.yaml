@@ -18,7 +18,7 @@ services:
         sync: false
       - key: INSTITUTION_CODE
         value: "00"
-      - key: INSTITUTION_SECRET   # sandbox: viitpay-dev-secret · prod: your issued secret
+      - key: INSTITUTION_SECRET   # must equal the PayTaq deployment's PAYTAQ_VIITPAY_SECRET (fresh local installs default to viitpay-dev-secret)
         sync: false
       - key: MERCHANT_NAME
         value: "Sterling Mart Ltd."

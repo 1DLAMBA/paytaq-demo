@@ -14,7 +14,9 @@ export const config = {
     ?? (process.env.PAYTAQ_BASE_URL ?? 'http://localhost:8000/api').replace(/\/api\/?$/, '')).replace(/\/$/, ''),
 
   // Institution identity this demo authenticates as (server-to-server provisioning).
-  // 00/viitpay-dev-secret and 99/mock-dev-secret are both seeded by PaytaqInstitutionSeeder.
+  // Secrets are seeded by PaytaqInstitutionSeeder from env: institution 00 uses
+  // PAYTAQ_VIITPAY_SECRET (viitpay-dev-secret only as the fresh-install default);
+  // 99/mock-dev-secret is the fixed, public-by-design mock pair.
   institutionCode: process.env.INSTITUTION_CODE ?? '00',
   institutionSecret: process.env.INSTITUTION_SECRET ?? 'viitpay-dev-secret',
 

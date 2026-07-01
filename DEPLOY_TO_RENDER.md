@@ -42,8 +42,9 @@ git push -u origin main
 3. When prompted, fill the `sync: false` env vars:
    - `PAYTAQ_BASE_URL` = `https://<your-paytaq-web>.onrender.com/api`
    - `PAYTAQ_DOCS_URL` = `https://<your-paytaq-web>.onrender.com`
-   - `INSTITUTION_SECRET` = `viitpay-dev-secret` (sandbox value seeded by
-     PaytaqInstitutionSeeder; use your issued secret in prod)
+   - `INSTITUTION_SECRET` = the Viitpay (institution 00) secret of the PayTaq deployment
+     you're pointing at — i.e. whatever its `PAYTAQ_VIITPAY_SECRET` env var is set to.
+     A fresh local install with no env override defaults to `viitpay-dev-secret`.
 4. **Apply** → Render builds the Dockerfile and deploys. Health check hits
    `/health`. PORT is injected by Render — never set it.
 
