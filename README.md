@@ -232,26 +232,25 @@ curl -s -X POST localhost:4000/api/pos/charge \
 
 ---
 
-## Deploy to Render (Docker)
+## Run with Docker (compose)
 
-This app is Docker-ready: `Dockerfile`, `.dockerignore`, and a `render.yaml` Blueprint are included.
-It listens on `PORT` (Render injects it), trusts the proxy for correct HTTPS URLs, and exposes
-`GET /health` for the platform health check.
-
-**Option A — Blueprint (recommended):** push this folder to a Git repo, then in Render →
-**New → Blueprint** and select the repo. `render.yaml` provisions the web service; fill the
-`sync: false` env vars (`PAYTAQ_BASE_URL`, `PAYTAQ_DOCS_URL`, `INSTITUTION_SECRET`). In a monorepo,
-uncomment `rootDir: demo-host-app` in `render.yaml`.
-
-**Option B — Dashboard:** New → **Web Service** → connect the repo → Runtime **Docker**. Set
-**Root Directory** to `demo-host-app` if it's a monorepo. Add the env vars above. Health check path `/health`.
-
-**Build/run locally to sanity-check the image:**
 ```bash
-docker build -t paytaq-demo .
-docker run --rm -p 4000:4000 -e PAYTAQ_BASE_URL=https://your-paytaq/api paytaq-demo
+cd demo-host-app
+docker compose up -d --build     # app on http://localhost:4000
 ```
 
-> **State on Render:** the free plan has an ephemeral filesystem, so `.state.json` resets on each
-> redeploy/restart — fine for a demo. To persist, attach a Render Disk and set `STATE_FILE` to a
-> path on it (e.g. `/data/state.json`).
+Runs the same image Render deploys. State persists in a named volume
+(`STATE_FILE=/data/state.json`); `PAYTAQ_BASE_URL` defaults to the host's `:8000`
+(artisan serve or the backend compose stack). If PayTaq itself runs in Docker, point its
+Viitpay driver at `http://host.docker.internal:4000/api/bank` — see the comment block in
+`docker-compose.yml`. For code iteration, prefer `npm run dev` on the host.
+
+## Deploy to Render (Docker)
+
+Docker-ready: `Dockerfile`, `.dockerignore`, and a `render.yaml` Blueprint are included. It
+listens on `PORT` (Render injects it), trusts the proxy, and exposes `GET /health` for the
+platform health check.
+
+**Full step-by-step guide: [`DEPLOY_TO_RENDER.md`](DEPLOY_TO_RENDER.md)** — push to GitHub →
+create the Blueprint → fill `PAYTAQ_BASE_URL` / `PAYTAQ_DOCS_URL` / `INSTITUTION_SECRET` →
+wire paytaq-web's `PAYTAQ_BANK_00_*` vars back at this app → verify the round-trip.

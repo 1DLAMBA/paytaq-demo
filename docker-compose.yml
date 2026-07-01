@@ -1,0 +1,37 @@
+# Local Docker runtime for the PayTaq Demo Host App.
+#
+# Runs the same self-contained image Render deploys (no bind-mounted source) —
+# for code iteration keep using `npm run dev` on the host. This stack is
+# deliberately SEPARATE from paytaq-backend's docker-compose: the two talk over
+# the host's published ports, exactly like they will over the internet on Render.
+#
+#   demo-host  -> PayTaq:   PAYTAQ_BASE_URL points at the host's :8000
+#                           (php artisan serve OR the backend compose nginx).
+#   PayTaq -> demo-host:    in paytaq-backend/.env (or its compose env) set:
+#                             PAYTAQ_BANK_00_DRIVER=http
+#                             PAYTAQ_BANK_00_URL=http://host.docker.internal:4000/api/bank
+#                             PAYTAQ_BANK_00_AUTH=none
+#                           (use http://localhost:4000/api/bank if PayTaq runs
+#                           directly on the host instead of in Docker.)
+services:
+
+  demo-host:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      PAYTAQ_BASE_URL: http://host.docker.internal:8000/api
+      # Persist accounts/ledger across container restarts (named volume below).
+      STATE_FILE: /data/state.json
+      # Institution identity — defaults match PaytaqInstitutionSeeder (Viitpay, 00).
+      INSTITUTION_CODE: "00"
+      INSTITUTION_SECRET: viitpay-dev-secret
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # no-op on Mac/Windows, required on Linux
+    volumes:
+      - demo_state:/data
+
+volumes:
+  demo_state:

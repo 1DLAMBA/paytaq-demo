@@ -12,7 +12,9 @@ RUN npm ci --omit=dev
 COPY . .
 
 # Run as the unprivileged built-in user; it must own /app to write .state.json.
-RUN chown -R node:node /app
+# /data is the mount point for persistent state (compose named volume or a
+# Render Disk) — pre-create it so STATE_FILE=/data/state.json is writable.
+RUN chown -R node:node /app && mkdir -p /data && chown node:node /data
 USER node
 
 # Render injects PORT; the app reads process.env.PORT (default 4000). EXPOSE is informational.
