@@ -110,16 +110,16 @@ curl -s $H -X POST localhost:4000/api/pos/customers \
 #    securityQuestionId is required — the payer must choose WHICH question their answer is for,
 #    like a real enrollment. Omit it (or send an unknown id) to get the list back:
 curl -s $H -X POST localhost:4000/api/pos/customers \
-  -d '{"name":"Adaeze Nwosu","phone":"08020000002","role":"payer","openingNaira":5000,"pin":"1234","securityAnswer":"blue"}'
+  -d '{"name":"Adaeze Nwosu","phone":"08020000002","role":"payer","openingNaira":5000,"pin":"123456","securityAnswer":"blue"}'
 # → HTTP 422 { "paytaq_body": { "available_questions": [ { "id": 1, "question_text": "..." }, ... ] } }
 #    Pick an id from that list and resend:
 curl -s $H -X POST localhost:4000/api/pos/customers \
-  -d '{"name":"Adaeze Nwosu","phone":"08020000002","role":"payer","openingNaira":5000,"pin":"1234","securityQuestionId":3,"securityAnswer":"blue"}'
+  -d '{"name":"Adaeze Nwosu","phone":"08020000002","role":"payer","openingNaira":5000,"pin":"123456","securityQuestionId":3,"securityAnswer":"blue"}'
 # → note the returned paytaq_id, e.g. adaeze-k7-0002-PTQ (plus security_question_id + security_question_text)
 
 # 3) Charge ₦1,500 from the payer at the terminal. Use the payer's paytaq_id from step 2.
 curl -s $H -X POST localhost:4000/api/pos/charge \
-  -d '{"payerPaytaqId":"adaeze-k7-0002-PTQ","amountNaira":1500,"reason":"goods","pin":"1234","securityAnswer":"blue"}'
+  -d '{"payerPaytaqId":"adaeze-k7-0002-PTQ","amountNaira":1500,"reason":"goods","pin":"123456","securityAnswer":"blue"}'
 # → { reference, status:"successful", amount_naira:1500, payer_masked:"Ad*** Nw***", ... }
 
 # 4) See balances + ledger: payer −₦1,500, merchant +₦1,500.
@@ -128,7 +128,7 @@ curl -s localhost:4000/api/pos/state
 # 5) Force a credit failure → PayTaq reverses; payer ends unchanged.
 curl -s $H -X POST localhost:4000/api/pos/config/fail -d '{"credit":true}'
 curl -s $H -X POST localhost:4000/api/pos/charge \
-  -d '{"payerPaytaqId":"adaeze-k7-0002-PTQ","amountNaira":1500,"reason":"goods","pin":"1234","securityAnswer":"blue"}'
+  -d '{"payerPaytaqId":"adaeze-k7-0002-PTQ","amountNaira":1500,"reason":"goods","pin":"123456","securityAnswer":"blue"}'
 curl -s localhost:4000/api/pos/state   # ledger shows debit then reversal
 curl -s $H -X POST localhost:4000/api/pos/config/fail -d '{"credit":false}'
 
@@ -156,7 +156,7 @@ curl -s $H -X POST localhost:4000/api/app/onboard/provision \
 curl -s $H -X POST localhost:4000/api/app/onboard/provision \
   -d '{"name":"Femi Okoro","phone":"08020000010","role":"payer","openingNaira":6000}'  # note PAYER paytaq_id
 curl -s $H -X POST localhost:4000/api/app/onboard/pin \
-  -d '{"paytaqId":"PAYER","pin":"1234"}'
+  -d '{"paytaqId":"PAYER","pin":"123456"}'
 
 # 3) Enrol the reference face (upload). Sets security_method=face.
 curl -s -X POST localhost:4000/api/app/onboard/face \
@@ -168,13 +168,13 @@ curl -s "localhost:4000/api/app/onboard/status?paytaqId=PAYER"   # has_pin, has_
 # 5) Pay in-app, collecting the LIVE selfie. Same face → successful.
 curl -s -X POST localhost:4000/api/app/pay \
   -F "payerPaytaqId=PAYER" -F "receiverPaytaqId=MERCHANT" \
-  -F "amountNaira=1500" -F "reason=transfer" -F "pin=1234" \
+  -F "amountNaira=1500" -F "reason=transfer" -F "pin=123456" \
   -F "selfie=@$FACE;type=image/jpeg"
 # A DIFFERENT face here → 422 SECURITY_CHECK_FAILED, no debit.
 
 # 6) Same face works at the POS too (terminal collects the live selfie):
 curl -s -X POST localhost:4000/api/pos/charge \
-  -F "payerPaytaqId=PAYER" -F "amountNaira=800" -F "reason=goods" -F "pin=1234" \
+  -F "payerPaytaqId=PAYER" -F "amountNaira=800" -F "reason=goods" -F "pin=123456" \
   -F "selfie=@$FACE;type=image/jpeg"
 ```
 
@@ -190,7 +190,7 @@ curl -s -X POST localhost:4000/api/pos/charge \
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/app/onboard/provision` | Register a `payer`/`merchant` on the network → `paytaq_id` |
-| POST | `/api/app/onboard/pin` | Set the 4-digit PIN |
+| POST | `/api/app/onboard/pin` | Set the 6-digit PIN |
 | POST | `/api/app/onboard/face` | Enrol face — upload `selfie` file or `selfie_base64` |
 | POST | `/api/app/onboard/security-question` | Alternative factor (send blank id to list questions) |
 | GET  | `/api/app/onboard/status` | `?paytaqId=` — has_pin / has_face / security_method |

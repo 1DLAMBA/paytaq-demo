@@ -14,7 +14,7 @@
     { "key": "merchantPaytaqId", "value": "", "type": "string" },
     { "key": "sessionToken", "value": "", "type": "string" },
     { "key": "questionId", "value": "1", "type": "string" },
-    { "key": "pin", "value": "1234", "type": "string" },
+    { "key": "pin", "value": "123456", "type": "string" },
     { "key": "securityAnswer", "value": "blue", "type": "string" },
     { "key": "yourBankBaseUrl", "value": "http://localhost:4000/api/bank", "type": "string" }
   ],

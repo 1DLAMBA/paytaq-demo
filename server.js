@@ -277,7 +277,7 @@ appR.post('/onboard/provision', wrap(async (req, res) => {
   });
 }));
 
-// Step 2 — set the 4-digit PIN.
+// Step 2 — set the 6-digit PIN.
 appR.post('/onboard/pin', wrap(async (req, res) => {
   const { paytaqId, pin } = req.body ?? {};
   const acct = findAcct(res, paytaqId); if (!acct) return;

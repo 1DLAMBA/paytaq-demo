@@ -12,7 +12,7 @@ const groups = [
       'Face is uploaded at enrollment and again (live) at payment.',
     endpoints: [
       { m: 'POST', p: '/api/app/onboard/provision', body: '{ "name", "phone", "role"?, "openingNaira"? }', note: 'Step 1 — register the customer on the network. Returns paytaq_id. role defaults to "payer" ("merchant" just receives).' },
-      { m: 'POST', p: '/api/app/onboard/pin', body: '{ "paytaqId", "pin" }', note: 'Step 2 — set the 4-digit PIN.' },
+      { m: 'POST', p: '/api/app/onboard/pin', body: '{ "paytaqId", "pin" }', note: 'Step 2 — set the 6-digit PIN.' },
       { m: 'POST', p: '/api/app/onboard/face', body: 'multipart: paytaqId + selfie (file)  ·  or JSON { paytaqId, selfie_base64 }', note: 'Step 3a — enrol the reference face. Sets the account to face verification.' },
       { m: 'POST', p: '/api/app/onboard/security-question', body: '{ "paytaqId", "securityQuestionId", "securityAnswer" }', note: 'Step 3b — alternative factor. Send a blank/unknown id to get the question list back under available_questions.' },
       { m: 'GET', p: '/api/app/onboard/status?paytaqId=', note: 'Onboarding progress: security_method, has_pin, has_face.' },
@@ -188,13 +188,13 @@ curl -s -X POST ${b}/api/app/onboard/provision \\
   -H 'Content-Type: application/json' \\
   -d '{"name":"Femi Okoro","phone":"08020000010","role":"payer","openingNaira":6000}'  # note PAYER id
 curl -s -X POST ${b}/api/app/onboard/pin \\
-  -H 'Content-Type: application/json' -d '{"paytaqId":"PAYER","pin":"1234"}'
+  -H 'Content-Type: application/json' -d '{"paytaqId":"PAYER","pin":"123456"}'
 curl -s -X POST ${b}/api/app/onboard/face -F "paytaqId=PAYER" -F "selfie=@$FACE"
 
 # 3) Pay in-app with the live selfie (same face)
 curl -s -X POST ${b}/api/app/pay \\
   -F "payerPaytaqId=PAYER" -F "receiverPaytaqId=MERCHANT" \\
-  -F "amountNaira=1500" -F "pin=1234" -F "selfie=@$FACE"</code></pre>
+  -F "amountNaira=1500" -F "pin=123456" -F "selfie=@$FACE"</code></pre>
     <p class="blurb">Prefer clicking? Import the Postman collections:</p>
     <div class="btnrow">
       <a class="btn" href="/postman/demo.json">⬇ Demo collection</a>

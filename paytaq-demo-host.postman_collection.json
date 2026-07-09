@@ -9,7 +9,7 @@
     { "key": "appPayerPaytaqId", "value": "", "type": "string" },
     { "key": "merchantPaytaqId", "value": "", "type": "string" },
     { "key": "payerPaytaqId", "value": "", "type": "string" },
-    { "key": "pin", "value": "1234", "type": "string" },
+    { "key": "pin", "value": "123456", "type": "string" },
     { "key": "securityAnswer", "value": "blue", "type": "string" },
     { "key": "securityQuestionId", "value": "1", "type": "string" }
   ],
@@ -65,7 +65,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"paytaqId\": \"{{appPayerPaytaqId}}\",\n  \"pin\": \"{{pin}}\"\n}" },
             "url": { "raw": "{{baseUrl}}/api/app/onboard/pin", "host": ["{{baseUrl}}"], "path": ["api", "app", "onboard", "pin"] },
-            "description": "Step 2 — set the 4-digit PIN."
+            "description": "Step 2 — set the 6-digit PIN."
           }
         },
         {
